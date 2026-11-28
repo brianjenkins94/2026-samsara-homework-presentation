@@ -22,12 +22,12 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: lts/*
+          node-version: 24
 
+      # Dev dependencies (ESLint config, PDF export) aren't needed to build, and one of them
+      # pulls in a native module (isolated-vm) that doesn't compile on newer Node.
       - name: Install dependencies
-        run: npm install
-        env:
-          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+        run: npm install --omit=dev
 
       - name: Build slides
         run: npx slidev build slides.md --base /${{ github.event.repository.name }}/
