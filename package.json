@@ -1,0 +1,20 @@
+{
+  "name": "2026-samsara-homework-presentation",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "slidev slides.md --open",
+    "build": "slidev build slides.md",
+    "export": "slidev export slides.md",
+    "export:pptx": "slidev export slides.md --format pptx"
+  },
+  "dependencies": {
+    "@slidev/cli": "^53.2.0"
+  },
+  "devDependencies": {
+    "@brianjenkins94/util": "https://brianjenkins94.github.io/lib/util@latest.tgz",
+    "@iconify-json/lucide": "^1.2.119",
+    "@tsconfig/node-lts": "latest",
+    "playwright-chromium": "latest"
+  }
+}

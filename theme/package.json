@@ -1,0 +1,20 @@
+{
+  "name": "slidev-theme-local",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Local Slidev theme (de-branded from the July 2026 Alpharetta meetup deck).",
+  "keywords": [
+    "slidev-theme",
+    "slidev",
+    "local"
+  ],
+  "engines": {
+    "slidev": ">=52.0.0"
+  },
+  "slidev": {
+    "defaults": {
+      "aspectRatio": "16/9",
+      "canvasWidth": 980
+    }
+  }
+}

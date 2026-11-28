@@ -1,0 +1,369 @@
+/* ============================================================
+   OEC Slidev theme — global tokens & base styles
+   Palette + type taken from the live brand (oeconnection.com).
+   ============================================================ */
+
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap");
+
+:root {
+  /* Brand palette — official values + names from oeconnection.com theme tokens */
+  --oec-navy: #003c71; /* navy — primary */
+  --oec-deep: #062136; /* dark-navy — cover/section backgrounds */
+  --oec-teal: #12b3a8; /* teal */
+  --oec-turquoise: #2dc8d8; /* turquoise */
+  --oec-lime: #ccd426; /* lime — sparing highlight */
+  --oec-coral: #de4f38; /* coral — risk / warning accent */
+  --oec-red: #ce0403; /* red */
+  --oec-gray-d: #4d4e53; /* dark-gray — body text */
+  --oec-gray-m: #a0a0a0; /* gray — muted / meta */
+  --oec-gray-l: #f9f9f9; /* light-gray — surface */
+
+  /* ---- Design system ----
+     Spacing: 8px grid only. Type ladder: 12 / 15 / 21 / 38 / 54
+     (steps of 1.25–1.8 — every step perceptible). */
+  --sp-1: 8px;
+  --sp-2: 16px;
+  --sp-3: 24px;
+  --sp-4: 32px;
+  --sp-6: 48px;
+
+  --fs-caption: 12px;
+  --fs-body: 15px;
+  --fs-lead: 21px;
+  --fs-h1: 38px;
+  --fs-display: 54px;
+
+  --radius: 8px;
+  --accent-w: 4px;
+  --tint: #eef4f5; /* teal-tinted panel for callouts */
+
+  /* Semantic tokens Slidev reads */
+  --slidev-theme-primary: var(--oec-navy);
+
+  /* Type — brand runs Inter (Reg 400 / Med 500 / Semibold 600 / Bold 700) */
+  --oec-font: "Inter", -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+/* ---- Base ---- */
+.slidev-layout {
+  font-family: var(--oec-font);
+  color: var(--oec-gray-d);
+  background: #fff;
+  /* tight bottom padding — the footer rides low, body gets the room */
+  padding: 2.4rem 3rem 1rem;
+}
+
+/* ---- Vertical rhythm ----
+   One owner of the gaps between stacked top-level blocks, so spacing never
+   depends on which two components are adjacent (or on margin-collapsing). The
+   container authoritatively zeroes each block's own vertical margins and sets
+   the gap itself — `!important` because Vue's scoped-component margins carry an
+   attribute selector that would otherwise out-specify these. Confined to direct
+   children of a default slide's content; nested contexts keep their own rules.
+   Steps on the 8px grid: after the title 32, default 24, before a callout 32,
+   after an eyebrow 8 (eyebrow + its content read as one unit). */
+.oec-default__content > * { margin-top: 0 !important; margin-bottom: 0 !important; }
+.oec-default__content > * + * { margin-top: var(--sp-3) !important; }
+.oec-default__content > h1 + * { margin-top: var(--sp-4) !important; }
+.oec-default__content > .oec-eyebrow + * { margin-top: var(--sp-1) !important; }
+.oec-default__content > * + .oec-callout { margin-top: var(--sp-4) !important; }
+/* OecField rows are a dense table with their own hairline separators — they
+   hug rather than take the default block gap. */
+.oec-default__content > .oec-field + .oec-field { margin-top: 0 !important; }
+/* Consecutive route lists (e.g. a vehicle ladder + its VIN/plate shortcut) are
+   one group — a tighter gap than the default block spacing. */
+.oec-default__content > .oec-tokens + .oec-tokens { margin-top: var(--sp-2) !important; }
+
+.slidev-layout h1,
+.slidev-layout h2,
+.slidev-layout h3 {
+  color: var(--oec-navy);
+  font-family: var(--oec-font);
+  font-weight: 600; /* brand headlines are Inter Semibold, not black */
+  letter-spacing: normal;
+  line-height: 1.2;
+}
+
+.slidev-layout h1 {
+  font-size: var(--fs-h1);
+  margin-bottom: var(--sp-4);
+  position: relative;
+  padding-bottom: var(--sp-1);
+}
+
+/* Signature teal accent bar under content-slide titles */
+.slidev-layout.default h1::after,
+.slidev-layout.two-cols h1::after,
+.slidev-layout.two-cols-header h1::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: var(--sp-6);
+  height: var(--accent-w);
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--oec-teal), var(--oec-turquoise));
+}
+
+.slidev-layout a {
+  color: var(--oec-navy);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.slidev-layout strong {
+  color: var(--oec-navy);
+}
+
+.slidev-layout ul {
+  list-style: none;
+  padding-left: 0;
+}
+.slidev-layout ul > li {
+  position: relative;
+  padding-left: 20px;
+  margin: var(--sp-1) 0;
+}
+.slidev-layout ul > li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.62em;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--oec-teal);
+}
+
+.slidev-layout code {
+  background: var(--oec-gray-l);
+  color: var(--oec-navy);
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+  font-size: 0.9em;
+}
+
+/* ---- Color utility classes usable in markdown ---- */
+.oec-navy { color: var(--oec-navy); }
+.oec-teal { color: var(--oec-teal); font-weight: 700; }
+.oec-turquoise { color: var(--oec-turquoise); font-weight: 700; }
+.oec-coral { color: var(--oec-coral); font-weight: 700; }
+.oec-muted { color: var(--oec-gray-m); }
+
+/* Lead sentence under a title */
+.oec-lead {
+  font-size: var(--fs-lead);
+  line-height: 1.5;
+  color: var(--oec-gray-d);
+  margin: 0 0 var(--sp-4);
+  max-width: 58ch;
+}
+
+/* Dark layouts (cover / section) */
+.slidev-layout.oec-dark,
+.slidev-layout.oec-dark h1,
+.slidev-layout.oec-dark h2 {
+  color: #fff;
+}
+.slidev-layout.oec-dark strong { color: var(--oec-turquoise); }
+
+/* ---- Cover slot content (styled globally: slotted content is parent-scoped) ---- */
+.oec-cover h1 {
+  color: #fff;
+  font-size: var(--fs-display);
+  line-height: 1.08;
+  margin: 0.4rem 0 0;
+  padding: 0;
+}
+.oec-cover h1::after { content: none; }
+.oec-kicker {
+  color: var(--oec-teal);
+  letter-spacing: 0.26em;
+  font-size: var(--fs-caption);
+  font-weight: 600;
+  text-transform: uppercase;
+  margin: 0;
+}
+.oec-subtitle {
+  color: var(--oec-turquoise);
+  font-size: var(--fs-lead);
+  margin: var(--sp-2) 0 0;
+}
+.oec-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin-top: var(--sp-4);
+  color: var(--oec-gray-m);
+  font-size: var(--fs-body);
+}
+
+/* ---- Agenda ---- */
+.oec-agenda ol {
+  counter-reset: oec;
+  list-style: none;
+  padding-left: 0;
+  font-size: var(--fs-lead);
+  line-height: 1.8;
+}
+.oec-agenda ol > li {
+  counter-increment: oec;
+  position: relative;
+  padding-left: 2.2rem;
+}
+.oec-agenda ol > li::before {
+  content: counter(oec, decimal-leading-zero);
+  position: absolute;
+  left: 0;
+  top: 0.05em;
+  color: var(--oec-teal);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Screenshot beside its explanation — the image takes the width, the text the
+   remainder, so a 16:10 capture stays tall enough to read at slide scale. */
+.oec-two {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr;
+  gap: var(--sp-4);
+  align-items: center;
+}
+
+/* The warning marker for a gated or licensed route (artifacts/leaky.json).
+   Global rather than per-component so it looks identical wherever a route name
+   is rendered — the endpoint wall, an endpoint header, a token run.
+
+   Paired in markup with `i-lucide-triangle-alert`, which UnoCSS renders as a
+   mask — so `color` tints it and it stays crisp at any size, unlike the ▲ glyph
+   this replaced (whose weight and baseline shifted with the font).
+
+   Sized with font-size, NOT width/height — it tracks whatever type it sits
+   beside, and the generated `i-lucide-*` rule sets `width: 1em; height: 1em` at
+   the same specificity as this class, so setting those here would be decided by
+   stylesheet order. Scaling the em always wins.
+
+   inline-block keeps a deprecation strikethrough off it: a text-decoration line
+   propagates to inline descendants and can't be cancelled by the child, but it
+   does not cross an inline-block boundary. */
+.oec-flag {
+  display: inline-block;
+  font-size: 0.8em;
+  /* In em so the gap scales with the marker rather than closing up at the small
+     sizes — the wall renders this at 7px. */
+  margin-left: 0.5em;
+  vertical-align: -0.04em;
+  text-decoration: none;
+  flex: none;   /* never let a flex parent squash it */
+}
+/* Doubled class purely to raise specificity: the generated `i-lucide-*` rule
+   declares `color: inherit` at (0,1,0) and lands after this file, so a plain
+   `.oec-flag { color }` loses and the mask paints in the inherited text colour
+   instead of red. Keep this selector doubled. */
+.oec-flag.oec-flag {
+  color: var(--oec-red);
+}
+
+/* Make rendered slide text selectable. Slidev sets `user-select: none` up the
+   whole chain (presentation default); this re-enables selection so exact strings
+   can be copied out of the preview for edits. Scoped to :not(.print-mode) so PDF
+   /PPTX export — which renders under .print-mode — is unaffected. */
+html:not(.print-mode) .slidev-page,
+html:not(.print-mode) .slidev-layout,
+html:not(.print-mode) .slidev-layout * {
+  user-select: text;
+}
+
+/* ---- Tables (markdown) ---- */
+.slidev-layout table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 17px;
+  line-height: 1.4;
+}
+.slidev-layout th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--oec-navy);
+  border-bottom: 2px solid var(--oec-teal);
+  padding: 8px 16px 8px 0;
+}
+.slidev-layout td {
+  vertical-align: top;
+  border-bottom: 1px solid #e6e6e6;
+  padding: 8px 16px 8px 0;
+}
+.slidev-layout td:first-child { font-weight: 600; color: var(--oec-navy); }
+.dense table { font-size: 12px; }
+.dense td, .dense th { padding: 4px 8px 4px 0; }
+.dense ul > li { margin: 2px 0; }
+
+/* Small print / source line */
+.oec-source {
+  font-size: var(--fs-caption);
+  color: var(--oec-gray-m);
+}
+
+/* Two-column body */
+.oec-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-4);
+}
+.oec-cols > * { min-width: 0; }
+
+/* Code blocks: keep them compact on slides */
+.slidev-layout pre { font-size: 13px; line-height: 1.45; }
+/* Inline-code styling must not leak into highlighted blocks. */
+.slidev-layout pre code { background: transparent; padding: 0; color: inherit; font-size: inherit; }
+
+/* ---- Numbered step list (from the Alpharetta onboarding slide) ---- */
+.oec-flow { display: flex; flex-direction: column; gap: 10px; }
+.oec-flow__step { display: flex; gap: 12px; align-items: flex-start; font-size: 17px; line-height: 1.35; }
+.oec-flow__step .n {
+  flex: none;
+  width: 24px; height: 24px;
+  border-radius: 50%;
+  background: var(--oec-navy);
+  color: #fff;
+  font-size: 12px; font-weight: 700;
+  display: grid; place-items: center;
+}
+.oec-flow__step strong { color: var(--oec-navy); }
+
+/* ---- Full-slide SVG diagrams (title-less, centered caption) ---- */
+.oec-diagram { width: 100%; }
+.oec-diagram svg { width: 100%; height: auto; display: block; }
+.oec-diagram text { font-family: var(--oec-font); }
+.oec-diagram .zone > rect { fill: var(--oec-gray-l); stroke: #e2e2e2; }
+.oec-diagram .zone--us > rect { fill: var(--tint); stroke: var(--oec-teal); }
+.oec-diagram .zbody { fill: none; stroke: #dcdcdc; stroke-dasharray: 4 4; }
+.oec-diagram .zbody--us { stroke: var(--oec-teal); opacity: 0.6; }
+.oec-diagram .lh { font-size: 14px; font-weight: 600; fill: var(--oec-gray-d); text-anchor: middle; }
+.oec-diagram .lh--us { fill: var(--oec-navy); }
+.oec-diagram .box { fill: #fff; stroke: #cfd6da; }
+.oec-diagram .box--us { fill: var(--tint); stroke: var(--oec-teal); }
+.oec-diagram .tb { font-size: 14px; font-weight: 600; fill: var(--oec-navy); text-anchor: middle; }
+.oec-diagram .tn { font-size: 11.5px; fill: var(--oec-gray-m); text-anchor: middle; }
+.oec-diagram .ts { font-size: 12.5px; font-weight: 600; fill: var(--oec-gray-d); text-anchor: middle; }
+.oec-diagram .ts--hot { fill: var(--oec-teal); }
+.oec-diagram .arr { stroke: var(--oec-gray-d); stroke-width: 1.5; fill: none; }
+.oec-diagram .arr--hot { stroke: var(--oec-teal); stroke-width: 2; }
+.oec-diagram .arr--dash { stroke-dasharray: 5 4; stroke: var(--oec-gray-m); }
+.oec-diagram .tick { stroke: #c9d3d8; stroke-width: 1; }
+.oec-diagram .tick--hot { stroke: var(--oec-teal); stroke-width: 3; }
+.oec-diagram .axis { stroke: #dcdcdc; stroke-width: 1; }
+.oec-diagram__note {
+  text-align: center;
+  font-size: var(--fs-body);
+  color: var(--oec-gray-m);
+  margin-top: var(--sp-2);
+}
+
+/* Vertically center a lone block (e.g. a title-less diagram) in the slide body. */
+.oec-vcenter { height: 100%; display: flex; flex-direction: column; justify-content: center; }
+
+/* Compact API reference row: method pill + mono path + short purpose. */
+.oec-api { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.oec-api code { background: none; padding: 0; color: var(--oec-gray-d); font-size: 15px; }
+.oec-api .oec-muted { font-size: 14px; }
