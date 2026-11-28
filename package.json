@@ -9,12 +9,12 @@
     "export:pptx": "slidev export slides.md --format pptx"
   },
   "dependencies": {
-    "@slidev/cli": "^53.2.0"
+    "@slidev/cli": "^53.2.0",
+    "@tsconfig/node-lts": "latest"
   },
   "devDependencies": {
     "@brianjenkins94/util": "https://brianjenkins94.github.io/lib/util@latest.tgz",
     "@iconify-json/lucide": "^1.2.119",
-    "@tsconfig/node-lts": "latest",
     "playwright-chromium": "latest"
   }
 }
