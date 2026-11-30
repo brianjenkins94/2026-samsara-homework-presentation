@@ -1,6 +1,6 @@
 ---
 theme: ./theme
-title: 450,000 Vehicles into Samsara
+title: "Samsara <> ACME"
 info: |
   Samsara Solutions Integration Engineer IV — round 2 homework.
   Part A: ACME's IT Director (≤30 min). Part B: Samsara Product Manager (≤15 min).
