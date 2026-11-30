@@ -288,7 +288,7 @@ footer: false
 
   <text x="210" y="330" class="ts">Every vehicle, every few seconds</text>
   <text x="537" y="330" class="ts">Keep the latest per vehicle</text>
-  <text x="777" y="330" class="ts">One call, 1,000 vehicles</text>
+  <text x="777" y="330" class="ts">450 calls, 1,000 each</text>
 </svg>
 </div>
 
