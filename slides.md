@@ -18,6 +18,17 @@ layout: cover
 </div>
 
 <!--
+**SAY**
+
+Thanks for having me. For the next half hour I'm your Samsara Solutions Engineer.
+
+[To the IT Director] You asked how to get your OEM telematics for 450,000 vehicles into Samsara
+using the tools you already run. I'll show you a design that does that, what it takes to build,
+and how we roll it out without a big bang. At the end I'll switch hats and talk to Product about
+one change that would make this easier.
+
+**REFERENCE**
+
 Framing: presenting as the Samsara Solutions Engineer.
 - Part A (sections 01–04) is for ACME's IT Director: how their current tools and
   technologies build this.
@@ -45,6 +56,14 @@ tone: navy
 </div>
 
 <!--
+**SAY**
+
+Five parts. First I'll play back what I heard on our discovery call, so you can correct me before
+I build on it. Then the design, what it takes to build and run, and the rollout. The last section
+is for Product. Please interrupt anytime.
+
+**REFERENCE**
+
 Sections 01–04 are Part A for the IT Director: about 25 minutes, leaving room for questions.
 Section 05 is Part B for the Samsara Product Manager: about 10 minutes.
 -->
@@ -56,6 +75,12 @@ tone: navy
 ---
 
 # What we heard
+
+<!--
+**SAY**
+
+Let's start with what you told us.
+-->
 
 ---
 
@@ -78,6 +103,27 @@ tone: navy
 </OecGrid>
 
 <!--
+**SAY**
+
+Before any design, here's what I took away from our call, because every decision after this
+traces back to one of these.
+
+The big one for me: nothing changes upstream. Ford, GM and Stellantis already deliver to your
+cloud, it lands in Kafka, and you're keeping your providers. So this isn't a hardware project.
+It's a data-movement project, and it starts inside your cloud.
+
+The VIN is the identity everywhere, which keeps matching simple. GPS is the priority. Speed comes
+along inside the location reading, and the rest of the diagnostics come once the pipeline is
+proven.
+
+Two constraints shaped everything else: Samsara takes one location per vehicle every 15 minutes,
+and you want serverless, no EC2. And I sized it for a ping every 5 seconds per vehicle, as we
+discussed. If the real feed is slower, that's just headroom.
+
+Did I get anything wrong?
+
+**REFERENCE**
+
 Each card is "here's what you told us," and the body is what I did with it.
 
 - Consolidation: ACME is new to Samsara and consolidating several separate systems.
@@ -122,6 +168,12 @@ tone: teal
 
 # The design
 
+<!--
+**SAY**
+
+So here's the design.
+-->
+
 ---
 
 # Two problems, two fixes
@@ -151,6 +203,23 @@ tone: teal
 <OecCallout>Together: <strong>450,000 vehicles in 450 calls</strong>, every 15 minutes.</OecCallout>
 
 <!--
+**SAY**
+
+There are really only two problems to solve here, and once you see them the rest of the design
+follows.
+
+First, your providers send far more than Samsara will take. Each vehicle reports every few
+seconds, and Samsara wants one location every 15 minutes. That's about 180 pings for every one we
+keep. So we downsample: keep each vehicle's most recent location and drop the rest. The latest
+one, not an average, because an averaged GPS point can put a truck somewhere it never was.
+
+Second, even after downsampling, one vehicle per API call would be 500 calls a second. That's
+fifty times what the ingest API allows. So we batch, 1,000 vehicles per call.
+
+Put together, your whole fleet goes to Samsara in 450 calls every 15 minutes.
+
+**REFERENCE**
+
 This is where the two core ideas get introduced. Everything after this slide is how we do these
 two things with ACME's own tools. Each one gets its own slide later in the section.
 
@@ -328,6 +397,22 @@ html:not(.print-mode) .bp-anim .bp-samsara { animation: bp-land 4s linear infini
 </style>
 
 <!--
+**SAY**
+
+Here's what that looks like.
+
+[Point left] This is everything your providers send. It's upstream of us and it doesn't change.
+
+[Point middle] In your cloud, we keep one slot per vehicle, and every new ping just overwrites it.
+
+[Point right] When the 15-minute window closes, we ship that snapshot to Samsara, in batches of
+1,000.
+
+The point I want you to take away: all that traffic on the left stays in your cloud. Samsara only
+ever sees the snapshot.
+
+**REFERENCE**
+
 The big picture, before the details, and who owns each part.
 Left, the telematics providers (Ford, GM, Stellantis): every vehicle pings constantly into ACME's
 cloud (discovery said to assume every 5 seconds). That's all upstream of us and unchanged. Middle, ACME's cloud: ACME keeps only each vehicle's latest location; watch the squares refresh
@@ -437,6 +522,23 @@ footer: false
 </div>
 
 <!--
+**SAY**
+
+Here's the same thing with real components.
+
+The top row is the data path. Your OEM topics in Kafka are the starting point; we just add a
+reader. A managed Flink job does the downsampling and writes one record per vehicle to a new
+topic. A Lambda function picks those up, batches them, and calls Samsara, paced to stay well
+under the limits.
+
+The bottom row is how vehicles get into Samsara in the first place. The fleet registry is a table
+of VINs: which phase each one is in, and whether it's active. Only active VINs flow through the
+top row. So that table is how we roll out phase by phase, and it's also the kill switch.
+
+Everything here runs in your cloud. The only thing that leaves is one batched feed to Samsara.
+
+**REFERENCE**
+
 Left to right:
 1. OEM feeds already land in ACME's Kafka. Nothing changes upstream, and the OEM contracts
    stay as they are.
@@ -465,6 +567,33 @@ Discovery instruction: "make an assumption, defend that assumption."
 - About 200 bytes per OEM ping (a typical GPS payload): about 18 MB/s into the stream job, which
   scales automatically.
 - Dev org free of charge during the build: discussed in discovery, to confirm commercially.
+
+"Managed stream job" on AWS = Amazon Managed Service for Apache Flink (formerly Kinesis Data
+Analytics):
+
+- ACME writes one Flink job (Java or Flink SQL): read the OEM topics from MSK, normalize each
+  OEM to {vin, lat, lon, heading, speed, ts}, keep the newest ping per VIN per 15-minute window,
+  write to positions.15m. AWS runs the cluster, checkpoints, restarts and autoscaling.
+- The core of it is a standard window Top-N query:
+
+```sql
+INSERT INTO positions_15m
+SELECT vin, lat, lon, ts FROM (
+  SELECT *, ROW_NUMBER() OVER (
+    PARTITION BY window_start, window_end, vin ORDER BY ts DESC) AS rn
+  FROM TABLE(TUMBLE(TABLE pings, DESCRIPTOR(ts), INTERVAL '15' MINUTES))
+) WHERE rn = 1;
+```
+
+- Why Flink, not Lambda alone: the state is "latest ping for 450,000 VINs", about 100 MB, held
+  in Flink's memory. Lambda-only would need an external store taking ~90,000 writes/s, which in
+  DynamoDB on-demand runs into the hundreds of thousands of dollars a month.
+- "You said serverless": no hosts to manage, so it meets "no EC2". But it's billed per capacity
+  unit (KPU: 1 vCPU, 4 GB, about $0.11/hour), runs around the clock and doesn't scale to zero.
+  Call it "managed" if pushed.
+- Rough cost: ~18 MB/s in, guess 8–16 KPUs, about $650–1,300/month. Estimate only until the
+  load test.
+- Confluent instead of MSK: Confluent Cloud Flink SQL runs the same query next to the topics.
 -->
 
 ---
@@ -484,6 +613,22 @@ Discovery instruction: "make an assumption, defend that assumption."
 <p class="oec-source">Failed batches go to a dead-letter queue and can be replayed.</p>
 
 <!--
+**SAY**
+
+One level deeper on the sending side, because this is where rate limits bite.
+
+Samsara's ingest endpoint takes up to 1,000 readings per call and 10 calls a second, and that
+limit is shared across your whole org. So we deliberately run at half, which leaves room for your
+other integrations. At that pace the full fleet goes out in about 90 seconds of every 15 minutes.
+
+If Samsara pushes back with a 429, we wait as long as it tells us to and back off. If a batch
+fails outright, it goes to a dead-letter queue where we can replay it. Nothing is silently lost.
+
+One honest note: this endpoint is marked beta today. It's the documented route for third-party
+GPS, and it's on my list of things to confirm on the Samsara side.
+
+**REFERENCE**
+
 - 1,000 readings per request is the documented maximum.
 - Paced at 5 req/s or less, half the endpoint limit. The limit is org-wide, so the other half
   stays free for ACME's other integrations.
@@ -528,6 +673,22 @@ To confirm with Samsara before build: the docs show the location reading ID as b
 <OecCallout>Create each phase's vehicles <strong>overnight, before its cutover</strong>.</OecCallout>
 
 <!--
+**SAY**
+
+There's one step before any of that works: every vehicle has to exist in Samsara first, and it has
+to be created through the API to accept this data.
+
+That endpoint creates one vehicle per call, at 100 a minute. For 450,000 vehicles that's 75 hours
+of nonstop calls. We talked about this on the call.
+
+The answer is not to do it all at once. We create each phase's vehicles overnight, in a window we
+agree on, before that phase goes live. The pilot takes ten minutes; the biggest phase is about
+five nights. So vehicle creation never sits on the critical path of a cutover.
+
+This is also what I'll take to Product at the end.
+
+**REFERENCE**
+
 Discovery: I raised the 75-hour figure on the call, and we discussed giving ACME an agreed
 window to do the upload.
 
@@ -591,6 +752,21 @@ Firestore
 </OecGrid>
 
 <!--
+**SAY**
+
+You asked how to use the tools you already have. I've assumed AWS because it's the most common,
+but nothing here is AWS-specific.
+
+Kafka you already run. The window is a managed Flink job. The sender is Lambda. Vehicle creation
+is a Step Functions workflow, because it runs for days and a single function can't. The registry
+is a DynamoDB table.
+
+If you're on Azure or Google Cloud, it's the same design; read across to that column.
+
+Which cloud are you on?
+
+**REFERENCE**
+
 This slide answers the IT Director brief: "how their current tools and technologies can be
 utilized." I assumed AWS because it's the most common, but the design is cloud-neutral. Ask which
 cloud they're on and point at the column.
@@ -613,6 +789,12 @@ tone: navy
 ---
 
 # What it takes
+
+<!--
+**SAY**
+
+So what does it take to build and run?
+-->
 
 ---
 
@@ -644,6 +826,21 @@ tone: navy
 </OecGrid>
 
 <!--
+**SAY**
+
+You said serverless, no EC2. That's five managed pieces, and nothing to patch.
+
+On security, the whole thing has one outbound connection: HTTPS to Samsara's API. There are two
+API tokens, each scoped to just what it needs: one writes readings, one creates vehicles. Both
+are stored and rotated in your secrets manager.
+
+Operationally, we alarm on four things: how fresh the vehicles are, whether we're falling behind
+on Kafka, whether we're being throttled, and whether anything is landing in the dead-letter queue.
+
+All of it is infrastructure as code, with the same templates for dev and prod.
+
+**REFERENCE**
+
 That's the discovery requirement: serverless only.
 
 ACME cloud, all managed or serverless:
@@ -698,6 +895,22 @@ Everything in Terraform or CDK, with the same templates for dev and prod.
 </OecGrid>
 
 <!--
+**SAY**
+
+I want to be clear about what's yours and what's ours.
+
+The pipeline lives in your cloud, so you build it and you own it. That's deliberate: it's your
+data, your Kafka and your security boundary.
+
+But you're not alone with it. We give you the reference design and sample code, help map each
+OEM's format, set up the org and the runbook for creating vehicles, and review each phase before
+you move on. And we stay hands-on through the rollout.
+
+On your side, the things only you can do: Kafka access and sample payloads, a clean VIN list for
+each phase, and confirmation from legal that your OEM contracts let you share that data with us.
+
+**REFERENCE**
+
 "Clearly define the customer's required actions" is named in the brief. Read across the two cards;
 each line on the left pairs with the line on the right.
 
@@ -741,6 +954,22 @@ Vehicles created phase by phase. Same code, different config, promoted through C
 </OecGrid>
 
 <!--
+**SAY**
+
+On the call you said Samsara can stand up more than one environment, and to call it out if we need
+one. We do.
+
+A separate dev org lets us replay your real traffic and run a full-rate load test without a single
+test vehicle showing up on a dispatcher's map. It's also where we test the beta API and run
+failure drills.
+
+Prod runs exactly the same code; only the config changes. It's promoted through your CI/CD after
+dev signs off.
+
+And as we discussed, the dev org should be free during the build. I'll confirm that on our side.
+
+**REFERENCE**
+
 Discovery: Samsara can provide more than one environment, and "if there is really a need for a
 dev environment, make sure you call it out." This is the call-out, with the reason.
 
@@ -764,7 +993,7 @@ map, and the ingest endpoint is beta.
 
 # Designed to recover on its own
 
-<div class="oec-lead">Failures are expected. <span class="oec-teal">Recovery is automatic.</span></div>
+<div class="oec-lead"><span class="oec-teal">Recovery is automatic.</span></div>
 
 <OecGrid :cols="4" gap="16px">
 
@@ -804,6 +1033,23 @@ Vehicles updated in the last 15 minutes.
 </OecGrid>
 
 <!--
+**SAY**
+
+This is the question I'd be asking in your seat: what happens when something breaks? It's designed
+so the answer is usually "it catches up on its own."
+
+Kafka holds the data, so if Samsara or our sender is down, nothing is lost. The sender keeps no
+state, so any copy can pick up any batch. Flink checkpoints, so a restart resumes where it left
+off. And the one number we watch is the share of your active vehicles updated in the last 15
+minutes. We target 99%.
+
+Samsara's own APIs close the loop. The ingest call doesn't confirm each vehicle, so each cycle we
+read back a sample of locations to confirm they landed. History lets us find and fill gaps after
+an outage. The asset list lets us reconcile the registry. And webhooks let Samsara alert back into
+your on-call tooling.
+
+**REFERENCE**
+
 Frame it as four properties, not a list of failures.
 - Durable: positions.15m keeps 24 hours, and the OEM topics keep their own retention. If Samsara or
   the sender is down, nothing is lost.
@@ -884,6 +1130,12 @@ tone: teal
 
 # Rollout
 
+<!--
+**SAY**
+
+Now, how we get it live.
+-->
+
 ---
 
 # Full fleet in 14 weeks
@@ -920,6 +1172,22 @@ tone: teal
 </OecGrid>
 
 <!--
+**SAY**
+
+You told us no big bang, so this is phased.
+
+Six weeks of build, entirely in the dev org. Then a pilot: one OEM, 1,000 vehicles. One OEM so we
+only debug one data format at a time. Then 10%, half, and the full fleet, two weeks each.
+Diagnostics come after that.
+
+[Point right] This is what earns the next phase: hold these four numbers for a full week. If we
+don't hold them, we don't move on.
+
+And because the phases are driven by that registry table, moving forward, or rolling back, is a
+data change, not a deployment.
+
+**REFERENCE**
+
 Discovery: "they will not go big bang... they'll go in a phased manner." This covers both the
 timeline and "solution delivery and deployment preferences" from the brief.
 
@@ -983,6 +1251,17 @@ Hourly engine hours and odometer plus 15-minute fuel: 450k + 450k + 2 × 112.5k 
 </OecGrid>
 
 <!--
+**SAY**
+
+Effort: about 8 to 10 engineer-weeks. Practically, that's two of your engineers for about six
+weeks, with our SE alongside.
+
+The biggest chunks are the stream job and the sender. The biggest unknown is how different the
+three OEM formats turn out to be. That's why discovery gets a week or two up front. If they're
+close, we land at the low end.
+
+**REFERENCE**
+
 A rough estimate, as the brief asks. About 2 ACME engineers plus the Samsara SE part-time,
 so about 6 weeks elapsed.
 
@@ -1029,6 +1308,27 @@ Sample payloads, and the right to share their data with Samsara.
 </OecGrid>
 
 <!--
+**SAY**
+
+To close, here's what each of us needs to do to start.
+
+From Samsara: the two orgs, the tokens, and a couple of confirmations on API details.
+
+From you: the VIN list, access, and overnight windows.
+
+From your OEMs, and this is the one I'd start today: sample payloads, and confirmation that your
+contracts let you share their data with us. It's cheap to check now and painful to find out in
+week ten.
+
+Next steps: you confirm your cloud and Kafka setup and send samples. We provision the dev org. You
+pick the 1,000 pilot vehicles. And we kick off together in week one.
+
+What questions do you have?
+
+[Stop here for the IT Director's questions before switching audiences.]
+
+**REFERENCE**
+
 This closes Part A: what each party needs to do to start.
 
 Internal (Samsara):
@@ -1067,6 +1367,12 @@ tone: navy
 
 # Product ask
 
+<!--
+**SAY**
+
+[Turn to the PM] Now I'd like to switch audiences. For this part I'm speaking for ACME.
+-->
+
 ---
 
 # 75 hours before the full fleet is in
@@ -1082,6 +1388,22 @@ tone: navy
 </OecGrid>
 
 <!--
+**SAY**
+
+[To the PM] Of everything in this project, one thing set the schedule, and it wasn't ACME.
+
+Before a single location can come in, every vehicle has to be created through the API: one per
+call, at 100 a minute, and that limit is shared with every other integration in the org. For ACME
+that's 75 hours of nonstop calls.
+
+We designed around it with overnight windows. But that means API pacing, not the customer's
+readiness, decides when they go live.
+
+And it's not just ACME. Any enterprise fleet coming onto Samsara through the API hits this, on day
+one, which is the worst time for a bad first impression.
+
+**REFERENCE**
+
 Part B: speaking for ACME to the Samsara Product Manager. One ask.
 
 The problem, in the PM's terms:
@@ -1128,6 +1450,22 @@ Faster onboarding for **every** enterprise fleet, not just Kafka shops.
 <OecNote label="Also considered: an inbound Kafka connector" style="height: auto">ACME asked for it, but it only helps customers on Kafka. We'd want to know what other customers run first.</OecNote>
 
 <!--
+**SAY**
+
+So the ask is bulk asset import: create vehicles in batches, the same way readings already work.
+Up to 1,000 per call, plus a CSV upload in the dashboard for teams without engineers.
+
+At today's rate limit, that takes ACME from 75 hours to under five minutes.
+
+I'll be honest about what I was torn on: an inbound Kafka connector. ACME asked for it directly,
+and it would remove most of their build. But it only helps customers already on Kafka. It does
+nothing for someone on SQS. Before pushing for it, I'd want to know what your other
+third-party-data customers actually run. If Kafka dominates, that's the next ask.
+
+Bulk import helps everyone, now. Let me show you roughly what it could look like.
+
+**REFERENCE**
+
 Why bulk import is the one ask:
 - It's concrete and cheap to build: the same batch shape POST /readings already uses (up to 1,000
   items per request), applied to asset creation.
@@ -1162,6 +1500,85 @@ Other ideas that came up, if asked:
   readingsIngestionEnabled can't be set on an asset that has, or will have, a gateway).
 - One documented location reading ID (the docs say both "gps" and "location").
 -->
+
+---
+
+# A sketch, not a spec
+
+<OecEndpoint method="POST" path="/assets/batch" note="proposed" title="Create assets in bulk" />
+
+<OecGrid :cols="2" gap="24px">
+
+<div>
+<OecEyebrow>Request · up to 1,000</OecEyebrow>
+
+```jsonc
+{ "data": [
+  { "name": "Truck 4521",
+    "type": "vehicle",
+    "vin": "1FTFW1E50PFA12345",
+    "externalIds": { "vin": "1FTFW1E50PFA12345" },
+    "make": "Ford", "model": "F-150", "year": 2023,
+    "readingsIngestionEnabled": true },
+  // …up to 1,000 rows
+] }
+```
+
+</div>
+
+<div>
+<OecEyebrow>Response · one result per row</OecEyebrow>
+
+```json
+{ "data": [
+  { "index": 0, "status": "created", "id": "2814749…" },
+  { "index": 1, "status": "exists",  "id": "2814749…" },
+  { "index": 2, "status": "failed",
+    "error": "VIN check digit is invalid" }
+] }
+```
+
+</div>
+
+</OecGrid>
+
+<p class="oec-source">Safe to retry: an existing external ID returns the asset instead of a duplicate.</p>
+
+<!--
+**SAY**
+
+This is the request body you already accept, in a list, the same way readings already come in.
+Up to 1,000 vehicles per call.
+
+[Point right] Two things make it safe at this scale. Every row gets its own result, so one bad VIN
+fails that row, not the other 999. And it's keyed on the external ID: if a row already exists you
+get the existing asset back, not a duplicate. That means an import that dies halfway can just be
+run again.
+
+Each call would count as one request against today's 100-a-minute limit, so 450,000 vehicles is
+450 calls, under five minutes.
+
+That's my sketch. You own the solution, and I'd be glad to be the customer you test it with.
+
+**REFERENCE**
+
+Design choices, if asked:
+- Path: a separate /assets/batch so the existing POST /assets contract doesn't change. Alternatives:
+  accept an array on POST /assets, or an async import job.
+- Body: the same fields as POST /assets today, wrapped in "data", which mirrors POST /readings.
+- Idempotency: upsert-or-return on externalIds (VIN). "exists" returns the existing id, so a rerun
+  after a timeout is harmless. Alternative: an Idempotency-Key header per request.
+- Partial success: always 200 with per-row status, or 207 Multi-Status. Rows are independent; no
+  all-or-nothing transaction across 1,000 assets.
+- Rate limit: one batch = one request against the existing 100/min, so no new limit tier needed.
+  450,000 / 1,000 = 450 calls = 4.5 minutes.
+- For very large or non-engineering teams: an async variant (POST /assets/imports with a CSV
+  upload, then GET /assets/imports/{id} for progress and per-row errors), and the same CSV import
+  in the dashboard.
+- Field names here follow the current POST /assets docs as I read them; the exact externalIds key
+  for VIN is one of the things to confirm.
+-->
+
 ---
 layout: section
 tone: navy
@@ -1172,3 +1589,9 @@ tone: navy
 <div class="oec-meta" style="margin-top: 1.5rem; color: rgba(255,255,255,0.75)">
   <span>Brian Jenkins · Solutions Integration Engineer IV</span>
 </div>
+
+<!--
+**SAY**
+
+Thank you. Happy to go deeper on any of it.
+-->
